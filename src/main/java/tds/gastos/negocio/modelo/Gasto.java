@@ -5,7 +5,7 @@ import java.util.Objects;
 
 public class Gasto {
 
-	private int id;
+	private long id;
 	private double cantidad;
 	private LocalDate fecha;
 	private Categoria categoria;
@@ -19,15 +19,15 @@ public class Gasto {
 	
 	
 
-	public int getId() {
+	public long getId() {
 		return id;
 	}
 
 
 
 
-	public void setId(int id) {
-		this.id = id;
+	public void setId(long codigo) {
+		this.id = codigo;
 	}
 
 
@@ -77,7 +77,7 @@ public class Gasto {
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(Integer.valueOf(id));
+		return Objects.hash(id);
 	}
 
 	@Override

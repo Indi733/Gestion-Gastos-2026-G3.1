@@ -17,43 +17,46 @@ public class RepositorioGastosJDBC implements RepositorioGastos {
 
 	private final BaseDatosSQLite baseDatos;
 
+	// Funciona como un catálogo: mantiene los datos en memoria y los sincroniza
+	// con la base de datos. La lista se crea al construir el repositorio.
+	private final List<Gasto> gastos;
+
 	public RepositorioGastosJDBC(BaseDatosSQLite baseDatos) {
 		this.baseDatos = baseDatos;
+		this.gastos = cargarGastos();
 	}
 
-	@Override
-	public List<Gasto> getGastos() {
+	private List<Gasto> cargarGastos() {
 		String consulta = "SELECT id, fecha, cantidad, categoria FROM Gastos";
 
 		try (Statement stmt = baseDatos.getConexion().createStatement();
 				ResultSet rs = stmt.executeQuery(consulta)) {
 
-			List<Gasto> gastos = new ArrayList<>();
+			List<Gasto> resultado = new ArrayList<>();
 			while (rs.next()) {
-				gastos.add(construirGasto(rs));
+				Gasto gasto = new Gasto(
+						rs.getDouble("cantidad"),
+						LocalDate.parse(rs.getString("fecha")),
+						new Categoria(rs.getString("categoria")));
+				gasto.setId(rs.getLong("id"));
+				resultado.add(gasto);
 			}
-			return gastos;
+			return resultado;
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		}
 	}
 
 	@Override
+	public List<Gasto> getGastos() {
+		return List.copyOf(gastos);
+	}
+
+	@Override
 	public Optional<Gasto> buscarGasto(int id) {
-		String consulta = "SELECT id, fecha, cantidad, categoria FROM Gastos WHERE id = ?";
-
-		try (PreparedStatement pstmt = baseDatos.getConexion().prepareStatement(consulta)) {
-			pstmt.setInt(1, id);
-
-			try (ResultSet rs = pstmt.executeQuery()) {
-				if (rs.next()) {
-					return Optional.of(construirGasto(rs));
-				}
-				return Optional.empty();
-			}
-		} catch (SQLException e) {
-			throw new RuntimeException(e);
-		}
+		return gastos.stream()
+				.filter(gasto -> gasto.getId() == id)
+				.findFirst();
 	}
 
 	@Override
@@ -77,6 +80,8 @@ public class RepositorioGastosJDBC implements RepositorioGastos {
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		}
+		// Sincronizar el catálogo (solo si la inserción ha ido bien)
+		gastos.add(gasto);
 	}
 
 	@Override
@@ -89,6 +94,7 @@ public class RepositorioGastosJDBC implements RepositorioGastos {
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		}
+		gastos.remove(gasto);
 	}
 
 	@Override
@@ -104,16 +110,7 @@ public class RepositorioGastosJDBC implements RepositorioGastos {
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		}
-	}
-
-	// Convierte la fila actual del ResultSet en un Gasto
-	private Gasto construirGasto(ResultSet rs) throws SQLException {
-		Gasto gasto = new Gasto(
-				rs.getDouble("cantidad"),
-				LocalDate.parse(rs.getString("fecha")),
-				new Categoria(rs.getString("categoria")));
-		gasto.setId(rs.getLong("id"));
-		return gasto;
+		// El objeto ya está en la lista (es el mismo), no hay que sincronizar nada más
 	}
 
 }
